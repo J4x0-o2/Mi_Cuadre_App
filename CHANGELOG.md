@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The versi
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-11-30
+
+### Fixed
+- The Settings screen now scrolls. Since the Integrations section was added, the content outgrew
+  short screens and the History row was squeezed into an empty white bar, hiding the About section.
+
+### Changed
+- The History row in Settings shows a clock icon to signal that it opens the history screen.
+
 ## [1.4.0] - 2026-11-02
 
 ### Added

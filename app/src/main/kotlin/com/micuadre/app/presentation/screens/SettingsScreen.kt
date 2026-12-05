@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -151,8 +156,10 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // The sections outgrow short screens; without scrolling the last rows get squeezed.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
@@ -238,7 +245,8 @@ fun SettingsScreen(
             SettingsLinkRow(
                 title = stringResource(R.string.settings_history),
                 summary = stringResource(R.string.settings_history_summary),
-                onClick = onOpenHistory
+                onClick = onOpenHistory,
+                leadingIcon = painterResource(R.drawable.ic_history)
             )
             SectionLabel(
                 text = stringResource(R.string.settings_about),
@@ -368,7 +376,12 @@ private fun PlatformsRow(summary: String?, onClick: () -> Unit) =
     SettingsLinkRow(title = stringResource(R.string.settings_platforms_manage), summary = summary, onClick = onClick)
 
 @Composable
-private fun SettingsLinkRow(title: String, summary: String?, onClick: () -> Unit) {
+private fun SettingsLinkRow(
+    title: String,
+    summary: String?,
+    onClick: () -> Unit,
+    leadingIcon: Painter? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -380,6 +393,14 @@ private fun SettingsLinkRow(title: String, summary: String?, onClick: () -> Unit
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (leadingIcon != null) {
+            Icon(
+                painter = leadingIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(16.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
