@@ -26,6 +26,12 @@ instalación desde esa fuente cuando Android lo pida. Así no recibes avisos de 
 Todas las versiones se firman con el mismo certificado, cuya huella SHA-256 está en las notas de cada
 release. Android rechaza una actualización firmada con otro certificado.
 
+## Novedades en 1.4.1
+
+- **Historial visible en Ajustes.** La pantalla de Ajustes ahora se desplaza, así que la tarjeta
+  *Historial* ya no aparece como una barra vacía en pantallas cortas. Además lleva un ícono de reloj
+  y una flecha que indican que al tocarla se abre el historial.
+
 ## Novedades en 1.4.0
 
 - **Envío a FlowTa.** Si usas [FlowTa](https://github.com/J4x0-o2/FlowTa) para tus finanzas, activa
