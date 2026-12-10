@@ -7,6 +7,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -60,7 +62,8 @@ class FlowTaSyncPreferenceRepositoryImplTest {
     @Test
     fun `value survives a second DataStore over the same file`() = runBlocking {
         repository.setEnabled(true)
-        scope.cancel() // release the first store's file ownership before opening the file again
+        // Wait for the first store's scope to complete: only then does DataStore release the file.
+        scope.coroutineContext.job.cancelAndJoin()
         val secondScope = CoroutineScope(Job() + Dispatchers.IO)
         try {
             val second = PreferenceDataStoreFactory.create(scope = secondScope) { file }
