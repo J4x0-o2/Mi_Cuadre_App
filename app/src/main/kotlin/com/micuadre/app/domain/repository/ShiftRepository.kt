@@ -8,6 +8,7 @@ import com.micuadre.app.domain.model.Session
 import com.micuadre.app.domain.model.SessionActivity
 import com.micuadre.app.domain.model.Trip
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -24,6 +25,9 @@ interface ShiftRepository {
 
     /** Returns the most recent session row that has not been ended, if any. */
     suspend fun activeSession(): Session?
+
+    /** Streams the id of the open session (null when none), so ending a paused shift is observed. */
+    fun observeActiveSessionId(): Flow<Long?> = flow { emit(activeSession()?.id) }
 
     /** Streams all trips for a session, newest first. */
     fun observeTrips(sessionId: Long): Flow<List<Trip>>

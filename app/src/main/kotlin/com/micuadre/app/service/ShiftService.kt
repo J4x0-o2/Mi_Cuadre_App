@@ -106,6 +106,9 @@ class ShiftService : Service() {
     /** Completes once rehydration has settled (restored or not), for actions that must wait for it. */
     private val rehydration = CompletableDeferred<Unit>()
     private var connectPending = false
+
+    /** An end of shift is being persisted; the idle policy must not stop the service under it (main thread only). */
+    private var endPending = false
     private var startCommandSeen = false
 
     /** A disconnect arrived before rehydration finished: the restored shift must stay paused. */
@@ -204,7 +207,8 @@ class ShiftService : Service() {
             state = _currentState.value,
             rehydrated = rehydrated,
             connectPending = connectPending,
-            startCommandSeen = startCommandSeen
+            startCommandSeen = startCommandSeen,
+            endPending = endPending
         )
         if (stop) {
             stopObservingTotals()
@@ -466,31 +470,42 @@ class ShiftService : Service() {
 
     /** [amounts] (deduction id to minor units) are stored with the shift before its summary is built. */
     private fun handleEndShift(amounts: Map<Long, Long>) {
+        endPending = true
         scope.launch {
-            // After a pause this instance may be fresh: fall back to the open session in Room.
-            val sessionId = activeSessionId ?: repository.activeSession()?.id
-            if (sessionId == null) {
-                stopObservingTotals()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return@launch
+            try {
+                endShiftNow(amounts)
+            } finally {
+                endPending = false
+                // A failure midway must not leave a Disconnected service holding the notification.
+                stopIfIdle()
             }
-            val now = clock.nowMs()
-            discardOpenTrip(sessionId, survivesCancellation = false)
-            endShift(sessionId, endedAt = now)
-            saveExpenses(sessionId, amounts)
-            val summary = getDailySummary(sessionId)
-            controller.publishSummary(summary)
-            val next = stateMachine.transition(_currentState.value, ShiftStateMachine.Action.EndShift)
-            _currentState.value = next
-            activeSessionId = null
-            activeTripStartMs = null
-            activeTripId = null
-            controller.publishState(next)
+        }
+    }
+
+    private suspend fun endShiftNow(amounts: Map<Long, Long>) {
+        // After a pause this instance may be fresh: fall back to the open session in Room.
+        val sessionId = activeSessionId ?: repository.activeSession()?.id
+        if (sessionId == null) {
             stopObservingTotals()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+            return
         }
+        val now = clock.nowMs()
+        discardOpenTrip(sessionId, survivesCancellation = false)
+        endShift(sessionId, endedAt = now)
+        saveExpenses(sessionId, amounts)
+        val summary = getDailySummary(sessionId)
+        controller.publishSummary(summary)
+        val next = stateMachine.transition(_currentState.value, ShiftStateMachine.Action.EndShift)
+        _currentState.value = next
+        activeSessionId = null
+        activeTripStartMs = null
+        activeTripId = null
+        controller.publishState(next)
+        stopObservingTotals()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     /** Best effort: losing the expenses must never keep the shift from ending. */

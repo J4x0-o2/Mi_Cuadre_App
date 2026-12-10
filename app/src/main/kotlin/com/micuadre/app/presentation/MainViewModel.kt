@@ -100,7 +100,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             homeSnapshots(
                 shiftState = observeShiftState(),
-                activeSessionId = { repository.activeSession()?.id },
+                activeSessionId = repository.observeActiveSessionId(),
                 observeTrips = repository::observeTrips,
                 observeIntervals = repository::observeConnectedIntervals
             ).collect { snapshot ->
