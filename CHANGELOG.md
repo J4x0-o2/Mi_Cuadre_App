@@ -8,6 +8,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The versi
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-10
+
+### Fixed
+- Ending a paused shift now updates the home screen right away. Before, the "Terminar turno" button
+  and the "Sigues en turno" message stayed until the app was reopened, because ending a paused
+  shift keeps the state Disconnected and the home only re-read the open session on state changes.
+  The home now observes the open session in Room.
+- Ending a paused shift no longer loses the shift expenses or the "Turno cerrado" summary. The
+  freshly started service could stop itself while the end of the shift was still being saved.
+- The home no longer shows a connected shift with no trips for a moment while a shift starts or
+  ends.
+
 ## [1.4.1] - 2026-11-30
 
 ### Fixed

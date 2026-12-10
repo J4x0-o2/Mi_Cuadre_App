@@ -36,6 +36,13 @@ class ServiceStartPolicyTest {
     }
 
     @Test
+    fun `does not stop while an end of shift is in flight`() {
+        assertFalse(
+            ServiceStartPolicy.shouldStopWhenIdle(ShiftState.Disconnected, true, false, true, endPending = true)
+        )
+    }
+
+    @Test
     fun `does not stop before the first start command arrived`() {
         assertFalse(
             ServiceStartPolicy.shouldStopWhenIdle(ShiftState.Disconnected, true, false, false)

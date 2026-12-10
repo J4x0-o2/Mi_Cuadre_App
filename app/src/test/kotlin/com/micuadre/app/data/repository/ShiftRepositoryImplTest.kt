@@ -55,6 +55,16 @@ class ShiftRepositoryImplTest {
     }
 
     @Test
+    fun `the observed active session id becomes null when the session ends`() = runBlocking {
+        val session = repository.createSession(startedAt = T0)
+        assertEquals(session, repository.observeActiveSessionId().first())
+
+        repository.endSession(session, endedAt = T0 + HOUR)
+
+        assertNull(repository.observeActiveSessionId().first())
+    }
+
+    @Test
     fun `opening an interval twice keeps a single open interval`() = runBlocking {
         val session = repository.createSession(startedAt = T0)
 

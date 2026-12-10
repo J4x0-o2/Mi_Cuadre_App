@@ -18,6 +18,7 @@ import com.micuadre.app.domain.model.Trip
 import com.micuadre.app.domain.repository.ShiftRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,6 +53,9 @@ class ShiftRepositoryImpl @Inject constructor(
 
     override suspend fun activeSession(): Session? =
         sessionDao.activeSession()?.toDomain()
+
+    override fun observeActiveSessionId(): Flow<Long?> =
+        sessionDao.observeActiveSessionId().distinctUntilChanged()
 
     override fun observeTrips(sessionId: Long): Flow<List<Trip>> =
         combine(tripDao.observeBySession(sessionId), platformDao.observeAll()) { trips, platforms ->

@@ -1251,6 +1251,38 @@ class ShiftServiceTest {
     }
 
     @Test
+    fun `ending a paused shift keeps the service alive until the shift is closed`() {
+        pausedShift()
+        val saving = CompletableDeferred<Unit>()
+        deductionRepository.gate = saving
+
+        val controller = newServiceWithSlowRoom()
+        // Rehydration settles as Disconnected (the shift is paused) while the expenses are still being written.
+        controller.deliverEndShiftDuringRehydration(mapOf(1L to 100L))
+
+        assertFalse(shadowOf(controller.get()).isStoppedBySelf)
+
+        saving.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(7L), repository.summarized)
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `a paused shift whose end fails midway still releases the idle service`() {
+        pausedShift()
+        repository.summaryFailure = IllegalStateException("db closed")
+
+        val controller = newServiceWithSlowRoom()
+        // The failure surfaces as an uncaught coroutine exception; what matters is the service state after it.
+        controller.deliverEndShiftDuringRehydration(mapOf(1L to 100L))
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertNull(shadowOf(controller.get()).lastForegroundNotification)
+    }
+
+    @Test
     fun `end shift without amounts writes nothing`() {
         repository.sessions += Session(id = 7L, startedAt = NOW - HOUR, endedAt = null)
 
@@ -1311,6 +1343,9 @@ class InMemoryShiftRepository : ShiftRepository {
 
     /** While set, [activeSession] suspends until it completes: models a Room query still in flight. */
     var gate: CompletableDeferred<Unit>? = null
+
+    /** When set, [summary] throws it after recording the call. */
+    var summaryFailure: Throwable? = null
 
     override suspend fun activeSession(): Session? {
         yield()
@@ -1424,6 +1459,7 @@ class InMemoryShiftRepository : ShiftRepository {
     override suspend fun summary(sessionId: Long): DailySummary {
         yield()
         summarized += sessionId
+        summaryFailure?.let { throw it }
         return DailySummary(0L, 0, 0L, 0L)
     }
 
@@ -1467,10 +1503,14 @@ class FakeDeductionRepository(private val shifts: InMemoryShiftRepository) : Ded
     val saves = mutableListOf<Save>()
     var failure: Throwable? = null
     var result: DeductionResult = DeductionResult.Ok
+
+    /** While set, [saveSessionAmounts] suspends until it completes: models a Room write still in flight. */
+    var gate: CompletableDeferred<Unit>? = null
     private val stored = mutableMapOf<Long, List<SessionDeductionAmount>>()
 
     override suspend fun saveSessionAmounts(sessionId: Long, amounts: Map<Long, Long>): DeductionResult {
         saves += Save(sessionId, amounts, shifts.summarized.size)
+        gate?.await()
         failure?.let { throw it }
         if (result == DeductionResult.Ok) {
             stored[sessionId] = amounts.filterValues { it > 0L }.map { (id, amount) ->

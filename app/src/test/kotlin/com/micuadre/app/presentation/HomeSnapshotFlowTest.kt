@@ -40,7 +40,7 @@ class HomeSnapshotFlowTest {
         val seen = mutableListOf<HomeSnapshot>()
 
         val job = launch(UnconfinedTestDispatcher(testScheduler)) {
-            homeSnapshots(states, activeSessionId = { 7L }, observeTrips = { trips }).toList(seen)
+            homeSnapshots(states, activeSessionId = flowOf(7L), observeTrips = { trips }).toList(seen)
         }
 
         states.emit(ShiftState.Connected(connectedSinceMs = 10L))
@@ -59,7 +59,7 @@ class HomeSnapshotFlowTest {
         val seen = mutableListOf<HomeSnapshot>()
 
         val job = launch(UnconfinedTestDispatcher(testScheduler)) {
-            homeSnapshots(states, activeSessionId = { 7L }, observeTrips = { trips }).toList(seen)
+            homeSnapshots(states, activeSessionId = flowOf(7L), observeTrips = { trips }).toList(seen)
         }
         assertEquals(100L, seen.last().totalMinor)
 
@@ -71,16 +71,26 @@ class HomeSnapshotFlowTest {
     }
 
     @Test
-    fun `connected with no active session yields empty trips`() = runTest {
-        val states = MutableStateFlow<ShiftState>(ShiftState.Connected(connectedSinceMs = 10L))
-        val result = homeSnapshots(
-            states,
-            activeSessionId = { null },
-            observeTrips = { error("must not be called") }
-        ).firstSnapshot()
+    fun `a connected or on-trip state is never shown without its open session`() = runTest {
+        val states = MutableStateFlow<ShiftState>(ShiftState.Disconnected)
+        val openSession = MutableStateFlow<Long?>(null)
+        val trips = MutableStateFlow(listOf(trip(1, 100L)))
+        val seen = mutableListOf<HomeSnapshot>()
 
-        assertTrue(result.trips.isEmpty())
-        assertEquals(0L, result.totalMinor)
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            homeSnapshots(states, activeSessionId = openSession, observeTrips = { trips }).toList(seen)
+        }
+        // Connecting: the service publishes Connected before Room reports the new session.
+        states.value = ShiftState.Connected(connectedSinceMs = 10L)
+        openSession.value = 7L
+        // Ending while connected: Room reports the closed session before the service publishes Disconnected.
+        openSession.value = null
+        states.value = ShiftState.Disconnected
+
+        assertTrue(seen.none { it.shiftState !is ShiftState.Disconnected && !it.hasOpenShift })
+        assertEquals(ShiftState.Disconnected, seen.last().shiftState)
+        assertFalse(seen.last().hasOpenShift)
+        job.cancel()
     }
 
     @Test
@@ -88,7 +98,7 @@ class HomeSnapshotFlowTest {
         val states = MutableStateFlow<ShiftState>(ShiftState.Disconnected)
         val result = homeSnapshots(
             states,
-            activeSessionId = { 7L },
+            activeSessionId = flowOf(7L),
             observeTrips = { MutableStateFlow(listOf(trip(1, 100L), trip(2, 250L))) }
         ).firstSnapshot()
 
@@ -102,13 +112,33 @@ class HomeSnapshotFlowTest {
         val states = MutableStateFlow<ShiftState>(ShiftState.Disconnected)
         val result = homeSnapshots(
             states,
-            activeSessionId = { null },
+            activeSessionId = flowOf(null),
             observeTrips = { error("must not be called") }
         ).firstSnapshot()
 
         assertTrue(result.trips.isEmpty())
         assertEquals(0L, result.totalMinor)
         assertFalse(result.hasOpenShift)
+    }
+
+    @Test
+    fun `ending a paused shift clears the open shift although the state stays disconnected`() = runTest {
+        val states = MutableStateFlow<ShiftState>(ShiftState.Disconnected)
+        val openSession = MutableStateFlow<Long?>(7L)
+        val seen = mutableListOf<HomeSnapshot>()
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            homeSnapshots(states, activeSessionId = openSession, observeTrips = { MutableStateFlow(emptyList()) })
+                .toList(seen)
+        }
+        assertTrue(seen.last().hasOpenShift)
+
+        // The service ends the session and republishes Disconnected: an equal StateFlow value.
+        openSession.value = null
+        states.value = ShiftState.Disconnected
+
+        assertFalse(seen.last().hasOpenShift)
+        job.cancel()
     }
 
     private suspend fun Flow<HomeSnapshot>.firstSnapshot(): HomeSnapshot =
@@ -121,7 +151,7 @@ class HomeSnapshotFlowTest {
 
         val snapshot = homeSnapshots(
             shiftState = MutableStateFlow<ShiftState>(ShiftState.Connected(connectedSinceMs = 10L)),
-            activeSessionId = { 7L },
+            activeSessionId = flowOf(7L),
             observeTrips = { MutableStateFlow(emptyList()) },
             observeIntervals = { intervals }
         ).first()
@@ -137,7 +167,7 @@ class HomeSnapshotFlowTest {
         val job = launch(UnconfinedTestDispatcher(testScheduler)) {
             homeSnapshots(
                 shiftState = MutableStateFlow<ShiftState>(ShiftState.Connected(connectedSinceMs = 10L)),
-                activeSessionId = { 7L },
+                activeSessionId = flowOf(7L),
                 observeTrips = { MutableStateFlow(emptyList()) },
                 observeIntervals = { intervals }
             ).toList(seen)
@@ -152,7 +182,7 @@ class HomeSnapshotFlowTest {
     fun `without an open session there are no intervals`() = runTest {
         val snapshot = homeSnapshots(
             shiftState = MutableStateFlow<ShiftState>(ShiftState.Disconnected),
-            activeSessionId = { null },
+            activeSessionId = flowOf(null),
             observeTrips = { MutableStateFlow(emptyList()) }
         ).first()
 
@@ -164,7 +194,7 @@ class HomeSnapshotFlowTest {
         val asked = mutableListOf<Long>()
         val snapshot = homeSnapshots(
             shiftState = flowOf(ShiftState.Connected(connectedSinceMs = 1L)),
-            activeSessionId = { 7L },
+            activeSessionId = flowOf(7L),
             observeTrips = { id ->
                 asked += id
                 MutableStateFlow(listOf(trip(1, 100L), trip(2, 250L), trip(3, 0L).copy(amountMinor = null)))

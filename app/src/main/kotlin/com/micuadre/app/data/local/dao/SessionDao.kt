@@ -20,6 +20,10 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
     suspend fun activeSession(): SessionEntity?
 
+    /** Id of the open session, re-emitted whenever the sessions table changes. */
+    @Query("SELECT id FROM sessions WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    fun observeActiveSessionId(): Flow<Long?>
+
     @Query("SELECT * FROM sessions WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): SessionEntity?
 
