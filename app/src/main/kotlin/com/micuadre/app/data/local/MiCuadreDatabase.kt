@@ -3,6 +3,7 @@ package com.micuadre.app.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import com.micuadre.app.data.local.dao.BackupDao
 import com.micuadre.app.data.local.dao.ConnectedIntervalDao
 import com.micuadre.app.data.local.dao.DeductionDao
 import com.micuadre.app.data.local.dao.PendingFlowTaIncomeDao
@@ -40,6 +41,7 @@ abstract class MiCuadreDatabase : RoomDatabase() {
     abstract fun deductionDao(): DeductionDao
     abstract fun sessionDeductionDao(): SessionDeductionDao
     abstract fun pendingFlowTaIncomeDao(): PendingFlowTaIncomeDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "micuadre.db"

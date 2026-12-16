@@ -5,9 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,8 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -39,13 +42,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.micuadre.app.R
 import com.micuadre.app.flowta.ConnectFlowTaContract
 import com.micuadre.app.overlay.OverlayPermissionSettings
+import com.micuadre.app.presentation.backup.BackupDialogs
+import com.micuadre.app.presentation.backup.BackupPickers
+import com.micuadre.app.presentation.backup.BackupViewModel
 import com.micuadre.app.presentation.components.SectionLabel
 import com.micuadre.app.presentation.components.cardSurface
 import com.micuadre.app.presentation.settings.BubbleSettings
@@ -76,14 +86,18 @@ fun SettingsScreen(
     onOpenDeductions: () -> Unit,
     onOpenHistory: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
-    flowTaViewModel: FlowTaSyncViewModel = hiltViewModel()
+    flowTaViewModel: FlowTaSyncViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel()
 ) {
     val selected by viewModel.themeMode.collectAsStateWithLifecycle()
     val platformCounts by viewModel.platformCounts.collectAsStateWithLifecycle()
     val deductionNames by viewModel.deductionNames.collectAsStateWithLifecycle()
     val bubble by viewModel.bubble.collectAsStateWithLifecycle()
     val flowTa by flowTaViewModel.state.collectAsStateWithLifecycle()
+    val backup by backupViewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
+    BackupPickers(backupViewModel)
+    BackupDialogs(backupViewModel)
 
     // The user may have just granted (or revoked) the overlay permission in the system settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -148,6 +162,7 @@ fun SettingsScreen(
         )
     }
 
+    val scroll = rememberScrollState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -157,7 +172,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 // The sections outgrow short screens; without scrolling the last rows get squeezed.
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 20.dp)
                 .padding(top = 16.dp, bottom = 24.dp)
         ) {
@@ -249,27 +264,110 @@ fun SettingsScreen(
                 leadingIcon = painterResource(R.drawable.ic_history)
             )
             SectionLabel(
+                text = stringResource(R.string.settings_backup),
+                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
+            )
+            SettingsLinkRow(
+                title = stringResource(R.string.settings_backup_export),
+                summary = stringResource(R.string.settings_backup_export_summary),
+                onClick = backupViewModel::onExportClicked
+            )
+            Spacer(Modifier.height(8.dp))
+            SettingsLinkRow(
+                title = stringResource(R.string.settings_backup_restore),
+                summary = stringResource(R.string.settings_backup_restore_summary),
+                onClick = backupViewModel::onRestoreClicked
+            )
+            if (backup.canUndoRestore) {
+                Spacer(Modifier.height(8.dp))
+                SettingsLinkRow(
+                    title = stringResource(R.string.settings_backup_undo),
+                    summary = stringResource(R.string.settings_backup_undo_summary),
+                    onClick = backupViewModel::onUndoRestoreClicked
+                )
+            }
+            SectionLabel(
                 text = stringResource(R.string.settings_about),
                 modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
             )
+            AboutCard(version = viewModel.versionLabel, scroll = scroll)
+        }
+    }
+}
+
+/** The version; tapping it reveals who made MiCuadre and where its code lives. */
+@Composable
+private fun AboutCard(version: String, scroll: ScrollState) {
+    val context = LocalContext.current
+    val repository = stringResource(R.string.settings_repository)
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .cardSurface(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.large)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { open = !open }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_version),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = version,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (open) {
+            // The card is the last one, so what it reveals starts below the edge of the screen.
+            LaunchedEffect(Unit) {
+                withFrameNanos { } // the scroll range only grows once the new content is measured
+                scroll.animateScrollTo(scroll.maxValue)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .cardSurface(MaterialTheme.shapes.large)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(R.string.settings_version),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = viewModel.versionLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Column(modifier = Modifier.padding(start = 14.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_author),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = repository,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable {
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://$repository")))
+                                } catch (e: ActivityNotFoundException) {
+                                    // No browser installed; nothing else to offer.
+                                }
+                            }
+                            .padding(vertical = 4.dp)
+                    )
+                }
             }
         }
     }
