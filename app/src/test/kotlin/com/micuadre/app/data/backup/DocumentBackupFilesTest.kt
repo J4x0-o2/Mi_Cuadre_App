@@ -7,6 +7,7 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
+import com.micuadre.app.domain.backup.BackupError
 import com.micuadre.app.domain.backup.WriteResult
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +39,7 @@ class DocumentBackupFilesTest {
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val files = DocumentBackupFiles(context)
-    private val backup = ByteArray(100) { it.toByte() }
+    private val backup = ByteArray(100) { if (it == 0) '{'.code.toByte() else it.toByte() }
 
     private fun input(): InputStream =
         if (readable()) ByteArrayInputStream(stored)
@@ -121,6 +123,18 @@ class DocumentBackupFilesTest {
         var reads = 0
         readable = { reads++ >= 2 }
         assertEquals(WriteResult.Saved, files.write(URI, backup))
+    }
+
+    @Test
+    fun `a file that is not JSON is rejected without reading it whole`() = runTest {
+        var served = 0
+        val video = object : InputStream() {
+            override fun read(): Int = 0.also { served++ }
+        }
+        shadowOf(context.contentResolver).registerInputStreamSupplier(Uri.parse(URI)) { video }
+
+        assertTrue(files.read(URI).exceptionOrNull() is BackupError.InvalidFile)
+        assertEquals(1, served)
     }
 
     @Test

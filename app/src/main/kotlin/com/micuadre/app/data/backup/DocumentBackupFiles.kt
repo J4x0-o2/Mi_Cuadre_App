@@ -73,7 +73,11 @@ class DocumentBackupFiles @Inject constructor(
             ?: throw IOException("The provider returned no input stream")
 
     private fun InputStream.readAtMost(limit: Int): ByteArray {
+        // Every backup is a JSON object: anything else is dropped before loading it.
+        val first = read()
+        if (first != '{'.code) throw BackupError.InvalidFile()
         val output = ByteArrayOutputStream()
+        output.write(first)
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         while (true) {
             val count = read(buffer)

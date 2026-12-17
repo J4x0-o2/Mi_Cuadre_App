@@ -39,6 +39,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * JSON files. Some providers report them as files of unknown type; without it the user could not pick
+ * their own copy there. What is not a backup is rejected when it is read.
+ */
+private val RESTORE_TYPES = arrayOf("application/json", "application/octet-stream")
+
 /** Registers the system file pickers and opens them when [viewModel] asks. */
 @Composable
 fun BackupPickers(viewModel: BackupViewModel) {
@@ -54,8 +60,7 @@ fun BackupPickers(viewModel: BackupViewModel) {
             try {
                 when (effect) {
                     is BackupEffect.PickExportTarget -> createDocument.launch(effect.fileName)
-                    // Any type: cloud providers do not always report JSON files as such.
-                    BackupEffect.PickRestoreSource -> openDocument.launch(arrayOf("*/*"))
+                    BackupEffect.PickRestoreSource -> openDocument.launch(RESTORE_TYPES)
                 }
             } catch (e: ActivityNotFoundException) {
                 Toast.makeText(context, R.string.backup_no_picker, Toast.LENGTH_LONG).show()

@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The versi
   the theme. Exporting never overwrites a file and reads back what it wrote. Restoring replaces all
   data in one transaction, after storing a verified copy of the current data, and can be undone.
 - Exporting, restoring and undoing are refused while a shift is active, paused shifts included.
+- Only intact MiCuadre copies are accepted: a checksum detects edited or damaged files, and files that
+  are not JSON are filtered out.
 - Tapping the version in Settings shows the author and the repository link.
 
 ### Notes

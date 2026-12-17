@@ -5,6 +5,7 @@ import com.micuadre.app.domain.backup.BackupSummary
 import com.micuadre.app.domain.backup.OpenedBackup
 import com.micuadre.app.domain.model.ThemeMode
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.util.Base64
 import org.json.JSONException
 import org.json.JSONObject
@@ -28,6 +29,8 @@ data class BackupContent(
 /**
  * The backup file: a JSON document with the format name, its version and the content. With a
  * password the whole content travels encrypted and only the encryption parameters stay readable.
+ * Without one the content is text with its checksum, so a damaged or hand-edited copy is rejected.
+ * The checksum is not proof of origin: anyone who reads this code can compute it.
  *
  * Raise [VERSION] when older app versions could not read the file, and keep reading previous ones.
  */
@@ -42,7 +45,8 @@ object BackupCodec {
             .put("tables", content.tables.toJson())
         val file = JSONObject().put("format", FORMAT).put("version", VERSION)
         if (password == null) {
-            file.put("content", body)
+            val text = body.toString()
+            file.put("sha256", sha256(text)).put("content", text)
         } else {
             file.put("encrypted", BackupCrypto.encrypt(body.toString().toByteArray(), password).toJson())
         }
@@ -55,7 +59,7 @@ object BackupCodec {
             val file = JSONObject(String(bytes, Charsets.UTF_8))
             if (file.optString("format") != FORMAT) throw BackupError.InvalidFile()
             if (file.getInt("version") > VERSION) throw BackupError.NewerVersion()
-            val body = file.optJSONObject("encrypted")?.let { decrypt(it, password) } ?: file.getJSONObject("content")
+            val body = file.optJSONObject("encrypted")?.let { decrypt(it, password) } ?: intactContent(file)
             BackupContent(
                 createdAt = body.getLong("createdAt"),
                 theme = theme(body.getString("theme")),
@@ -64,6 +68,15 @@ object BackupCodec {
         } catch (e: JSONException) {
             throw BackupError.InvalidFile().apply { initCause(e) }
         }
+
+    private fun intactContent(file: JSONObject): JSONObject {
+        val text = file.getString("content")
+        if (file.getString("sha256") != sha256(text)) throw BackupError.InvalidFile()
+        return JSONObject(text)
+    }
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun decrypt(json: JSONObject, password: String?): JSONObject {
         val encrypted = try {

@@ -22,8 +22,10 @@ import com.micuadre.app.domain.model.ThemeMode
 import com.micuadre.app.domain.repository.ThemePreferenceRepository
 import com.micuadre.app.util.FakeClock
 import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -285,10 +287,33 @@ class BackupRestoreTest {
 
         assertTrue(errorOf("not json") is BackupError.InvalidFile)
         assertTrue(errorOf(text.replace("micuadre-backup", "flowta-backup")) is BackupError.InvalidFile)
-        assertTrue(errorOf(text.replace("\"CASH\"", "\"CARD\"")) is BackupError.InvalidFile)
         assertTrue(errorOf(text.replace("\"version\":1", "\"version\":2")) is BackupError.NewerVersion)
-        val open = text.replace("\"endedAt\":${T0 + HOUR}", "\"endedAt\":null")
-        assertTrue("a file with an open shift", open != text && errorOf(open) is BackupError.InvalidFile)
+        // Even with a right checksum the values are checked.
+        assertTrue(errorOf(text.withContent { it.replace("\"CASH\"", "\"CARD\"") }) is BackupError.InvalidFile)
+        val open = text.withContent { it.replace("\"endedAt\":${T0 + HOUR}", "\"endedAt\":null") }
+        assertTrue("a file with an open shift", errorOf(open) is BackupError.InvalidFile)
+    }
+
+    @Test
+    fun `a copy edited or damaged after the export is rejected`() = runBlocking {
+        phone.addShift(trips = 1)
+        val text = String(phone.export())
+        val edited = text.replace("12000", "99000")
+        assertFalse(edited == text)
+
+        assertTrue(phone.backups.open(edited.toByteArray(), null).exceptionOrNull() is BackupError.InvalidFile)
+        val unsigned = JSONObject(text).apply { remove("sha256") }.toString()
+        assertTrue(phone.backups.open(unsigned.toByteArray(), null).exceptionOrNull() is BackupError.InvalidFile)
+        assertEquals(1, phone.open(text.toByteArray()).summary.trips)
+    }
+
+    /** Changes the content and signs it again. */
+    private fun String.withContent(change: (String) -> String): String {
+        val file = JSONObject(this)
+        val content = change(file.getString("content"))
+        assertFalse(content == file.getString("content"))
+        val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray())
+        return file.put("content", content).put("sha256", digest.joinToString("") { "%02x".format(it) }).toString()
     }
 
     private fun pending(tripId: Long) = PendingFlowTaIncomeEntity(
