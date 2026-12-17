@@ -26,6 +26,14 @@ instalación desde esa fuente cuando Android lo pida. Así no recibes avisos de 
 Todas las versiones se firman con el mismo certificado, cuya huella SHA-256 está en las notas de cada
 release. Android rechaza una actualización firmada con otro certificado.
 
+## Novedades en 1.5.0
+
+- **Copias de seguridad.** En *Ajustes › Copia de seguridad* guardas todos tus datos en un archivo
+  donde tú elijas (el teléfono, Drive u otra nube), con contraseña opcional, y los restauras cuando
+  quieras. Antes de reemplazar tus datos, la app guarda una copia comprobada de los actuales, así que
+  puedes deshacer la restauración. Solo funciona sin un turno activo.
+- **Acerca de.** Al tocar *Versión* ves quién hizo MiCuadre y el enlace a su código.
+
 ## Novedades en 1.4.2
 
 - **Terminar un turno pausado funciona a la primera.** Si te desconectabas y luego terminabas el
@@ -121,6 +129,11 @@ todos los datos se quedan en tu teléfono.
 - **Tus plataformas.** En *Ajustes › Plataformas* creas, renombras, muestras u ocultas y eliminas
   plataformas. Eliminar una nunca cambia tu historial: las carreras pasadas conservan su nombre y
   sus totales.
+- **Copia de seguridad.** En *Ajustes › Copia de seguridad* exportas o restauras turnos, carreras,
+  plataformas, deducciones, gastos y tema. Necesitas haber terminado el turno; uno en pausa también
+  cuenta como activo. Restaurar reemplaza todo lo que hay, y *Deshacer la última restauración* lo
+  trae de vuelta. Si olvidas la contraseña de una copia, no se puede recuperar. Las carreras
+  restauradas no se envían a FlowTa: las dos apps cuentan juntas solo las que termines después.
 - **Tema.** Sistema, claro, oscuro o automático por horario (oscuro de 18:00 a 06:00).
 - **Envío a FlowTa.** Opcional, en *Ajustes › Integraciones*. Si usas
   [FlowTa](https://github.com/J4x0-o2/FlowTa) para tus finanzas, cada carrera que termines se
@@ -268,5 +281,5 @@ versión se etiqueta en git (`v1.0.0`) y los cambios se listan en [CHANGELOG.md]
 
 ## Estado del proyecto
 
-MiCuadre está en desarrollo activo (versión actual **1.4.2**). Su autor la usa primero como
+MiCuadre está en desarrollo activo (versión actual **1.5.0**). Su autor la usa primero como
 herramienta diaria de conductor, con el objetivo de abrirla a cualquier conductor de plataformas.

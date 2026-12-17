@@ -8,6 +8,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The versi
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+- Export and restore a backup (Settings › Copia de seguridad) through the system file picker, with an
+  optional password (PBKDF2 + AES-GCM). Holds shifts, trips, platforms, deductions, shift expenses and
+  the theme. Exporting never overwrites a file and reads back what it wrote. Restoring replaces all
+  data in one transaction, after storing a verified copy of the current data, and can be undone.
+- Exporting, restoring and undoing are refused while a shift is active, paused shifts included.
+- Only intact MiCuadre copies are accepted: a checksum detects edited or damaged files, and files that
+  are not JSON are filtered out.
+- Tapping the version in Settings shows the author and the repository link.
+
+### Fixed
+- Reinstalling MiCuadre no longer restarts the trip ids, so FlowTa does not drop the first new trips
+  as duplicates.
+
+### Notes
+- Restored trips are never sent to FlowTa, and incomes already waiting stay in the queue. Trips
+  recorded after a restore get ids never used before, so FlowTa cannot drop them as duplicates.
+
 ## [1.4.2] - 2026-12-10
 
 ### Fixed
