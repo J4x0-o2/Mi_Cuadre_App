@@ -9,6 +9,7 @@ import com.micuadre.app.data.local.MIGRATION_3_4
 import com.micuadre.app.data.local.MIGRATION_4_5
 import com.micuadre.app.data.local.MIGRATION_5_6
 import com.micuadre.app.data.local.MiCuadreDatabase
+import com.micuadre.app.data.local.TripIds
 import com.micuadre.app.data.local.dao.ConnectedIntervalDao
 import com.micuadre.app.data.local.dao.DeductionDao
 import com.micuadre.app.data.local.dao.PendingFlowTaIncomeDao
@@ -37,6 +38,7 @@ object DatabaseModule {
         )
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .addCallback(DefaultPlatforms.callback)
+            .addCallback(TripIds.callback)
             .build()
 
     @Provides

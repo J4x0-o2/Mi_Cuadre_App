@@ -2,6 +2,7 @@ package com.micuadre.app.data.backup
 
 import androidx.room.withTransaction
 import com.micuadre.app.data.local.MiCuadreDatabase
+import com.micuadre.app.data.local.TripIds
 import com.micuadre.app.domain.backup.ActiveShiftException
 import com.micuadre.app.domain.backup.BackupRepository
 import com.micuadre.app.domain.backup.DataChangedException
@@ -58,26 +59,10 @@ class BackupRepositoryImpl @Inject constructor(
             dao.insertTrips(tables.trips)
             dao.insertIntervals(tables.intervals)
             dao.insertSessionDeductions(tables.sessionDeductions)
-            skipUsedTripIds()
+            TripIds.skipUsed(db.openHelper.writableDatabase, clock.nowMs())
             // Throwing here rolls everything back: the old data is only gone once the new one is proven.
             check(readTables().hasSameRowsAs(tables)) { "The restored data does not match the backup" }
         }
-    }
-
-    /**
-     * FlowTa identifies each income by its trip id and drops repeated ones. Trips recorded after the
-     * backup was made are not in it, so the next ids could repeat theirs and those incomes would be
-     * lost. Counting on from the current time in seconds is always ahead: no one ends a trip per second.
-     */
-    private fun skipUsedTripIds() {
-        val sqlite = db.openHelper.writableDatabase
-        val floor = arrayOf<Any?>(clock.nowMs() / 1_000)
-        // SQLite only has a row here once the table has had one.
-        sqlite.execSQL(
-            "INSERT INTO sqlite_sequence (name, seq) SELECT 'trips', 0 " +
-                "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'trips')"
-        )
-        sqlite.execSQL("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'trips'", floor)
     }
 
     private suspend fun readTables(): BackupTables = db.withTransaction {

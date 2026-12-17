@@ -20,6 +20,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The versi
   are not JSON are filtered out.
 - Tapping the version in Settings shows the author and the repository link.
 
+### Fixed
+- Reinstalling MiCuadre no longer restarts the trip ids, so FlowTa does not drop the first new trips
+  as duplicates.
+
 ### Notes
 - Restored trips are never sent to FlowTa, and incomes already waiting stay in the queue. Trips
   recorded after a restore get ids never used before, so FlowTa cannot drop them as duplicates.
